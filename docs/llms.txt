@@ -1,0 +1,6 @@
+# AgentLoop FinOps Calculator
+
+> 100% browser-local multi-turn O(N^2) AI agent loop, MCP tool schema overhead, prompt caching, and Batch API 50% cost calculator.
+
+- Live Web App: https://ontechnologyco.github.io/agentloop-cost-calculator/
+- GitHub Repository: https://github.com/OnTechnologyCo/agentloop-cost-calculator

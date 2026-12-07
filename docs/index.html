@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AgentLoop FinOps Calculator — Multi-Turn LLM Agent, MCP &amp; Prompt Caching Cost Estimator</title>
+  <meta name="description" content="Calculate real multi-turn O(N^2) AI agent loop costs, MCP tool schema token overhead, Prompt Caching savings (60-75%), and Batch API 50% discounts across Claude 4.6, GPT-5, Gemini 2.5, and DeepSeek." />
+  <link rel="canonical" href="https://ontechnologyco.github.io/agentloop-cost-calculator/" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "name": "AgentLoop FinOps Calculator",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Web",
+        "url": "https://ontechnologyco.github.io/agentloop-cost-calculator/",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Why do multi-turn AI agent loops cost more than single-turn LLM calls?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Every turn re-sends the system prompt, MCP tool definitions, and accumulated conversation history, causing input tokens to grow quadratically O(N^2) unless prompt caching or context pruning is enabled."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How much does prompt caching save on MCP coding agents?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "On a 15-turn agent session with 25 MCP tools, prompt caching typically cuts total API cost by 55% to 75% despite the 1.25x first-turn cache write fee."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root { --bg:#090f1d; --panel:#111a2e; --panel2:#0c1424; --border:#23314d; --text:#f8fafc; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --purple:#a855f7; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif; background:var(--bg); color:var(--text); line-height:1.55; }
+    a { color:var(--accent); text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    .wrap { max-width:1160px; margin:0 auto; padding:20px; }
+    header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding-bottom:16px; border-bottom:1px solid var(--border); }
+    .brand { font-weight:800; font-size:19px; display:flex; align-items:center; gap:10px; }
+    .badge { padding:3px 10px; border-radius:999px; font-size:11px; font-weight:700; background:rgba(34,197,94,.14); color:#86efac; border:1px solid rgba(34,197,94,.35); }
+    .row { display:flex; gap:8px; flex-wrap:wrap; margin:14px 0; align-items:center; }
+    button, input { font:inherit; padding:8px 12px; border-radius:8px; border:1px solid var(--border); background:var(--panel); color:var(--text); font-size:13px; }
+    button { cursor:pointer; font-weight:600; }
+    button.primary { background:linear-gradient(135deg,#0284c7,#7c3aed); border-color:transparent; color:#fff; }
+    .inputs-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:16px; }
+    @media (max-width:860px) { .inputs-grid { grid-template-columns:repeat(2,1fr); } }
+    .field { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:10px; }
+    .field label { display:block; font-size:11.5px; color:var(--muted); margin-bottom:4px; }
+    .field input { width:100%; background:var(--panel2); }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:16px; }
+    .card h2 { margin:0 0 12px; font-size:15px; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { text-align:left; padding:9px 8px; border-bottom:1px solid var(--border); }
+    th { color:var(--muted); font-weight:600; }
+    .save { color:#86efac; font-weight:700; }
+    pre { background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:12px; font-size:12px; overflow:auto; max-height:220px; white-space:pre-wrap; margin:0; }
+    .eco-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+    @media (max-width:820px) { .eco-grid { grid-template-columns:1fr; } }
+    .eco-card { background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:12px; font-size:12.5px; }
+    .eco-card strong { display:block; margin-bottom:4px; color:var(--text); }
+    .eco-card span { color:var(--muted); }
+    footer { padding:16px 0 28px; border-top:1px solid var(--border); display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; font-size:12px; color:var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <span>AgentLoop FinOps Calculator</span>
+        <span class="badge">Multi-Turn O(N&sup2;) &middot; MCP &middot; Prompt Caching</span>
+      </div>
+      <div>
+        <a href="https://github.com/OnTechnologyCo/agentloop-cost-calculator">GitHub</a> &middot;
+        <a href="./llms.txt">llms.txt</a>
+      </div>
+    </header>
+
+    <div class="row">
+      <button id="presetCodingBtn" class="primary">Coding Agent (15 Turns + 25 MCP Tools)</button>
+      <button id="presetSupportBtn">Support Agent (6 Turns + 5 Tools)</button>
+      <button id="copyMdBtn">Copy FinOps Markdown</button>
+      <span id="mcpStat" style="font-size:12px;color:#94a3b8;"></span>
+    </div>
+
+    <div class="inputs-grid">
+      <div class="field"><label for="turns">Turns / Session (N)</label><input id="turns" type="number" value="15" min="1" max="100" /></div>
+      <div class="field"><label for="systemTokens">System Prompt Tokens</label><input id="systemTokens" type="number" value="3000" min="0" /></div>
+      <div class="field"><label for="mcpTools">Connected MCP Tools</label><input id="mcpTools" type="number" value="25" min="0" /></div>
+      <div class="field"><label for="tokensPerMcpTool">Tokens / MCP Tool Schema</label><input id="tokensPerMcpTool" type="number" value="240" min="0" /></div>
+      <div class="field"><label for="avgTurnNewInput">New Input / Turn (Tool Output)</label><input id="avgTurnNewInput" type="number" value="800" min="0" /></div>
+      <div class="field"><label for="avgTurnOutput">Assistant Output / Turn</label><input id="avgTurnOutput" type="number" value="500" min="0" /></div>
+      <div class="field"><label for="avgReasoningTokens">Reasoning Tokens / Turn</label><input id="avgReasoningTokens" type="number" value="400" min="0" /></div>
+      <div class="field"><label for="sessionsPerMonth">Sessions / Month</label><input id="sessionsPerMonth" type="number" value="1000" min="1" /></div>
+    </div>
+
+    <div class="card">
+      <h2>7-Model Monthly Cost Comparison (Sorted by Prompt-Cached Cost)</h2>
+      <div style="overflow:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Provider</th>
+              <th>Session (Cached)</th>
+              <th>Monthly Naive</th>
+              <th>Monthly Cached</th>
+              <th>Cache Savings</th>
+              <th>Monthly Batch (50%)</th>
+            </tr>
+          </thead>
+          <tbody id="modelRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Exportable CFO / CTO FinOps Markdown Report</h2>
+      <pre id="mdOut"></pre>
+    </div>
+
+    <div class="card">
+      <h2>Cut Your Agent Token &amp; Security Overhead — Free Developer Tools by OnTechnologyCo</h2>
+      <div class="eco-grid">
+        <a class="eco-card" href="https://ontechnologyco.github.io/vscode-agentcontext-guard/"><strong>AgentContext Guard (VS Code)</strong><span>Catch secret leaks &amp; 32 KiB context bloat in CLAUDE.md / mcp.json.</span></a>
+        <a class="eco-card" href="https://ontechnologyco.github.io/figma-agentspec-pro/"><strong>AgentSpec Pro (Figma)</strong><span>Save 70%+ tokens with compressed DESIGN.md, CLAUDE.md &amp; spec.json.</span></a>
+        <a class="eco-card" href="https://ontechnologyco.github.io/kshield-ai-guardrail/"><strong>K-Shield AI Guardrail</strong><span>Prompt injection, MCP tool-poisoning &amp; APAC PII redaction edge API.</span></a>
+        <a class="eco-card" href="https://ontechnologyco.github.io/obsidian-vaultsafe-context/"><strong>VaultSafe Context (Obsidian)</strong><span>Reversible PII redaction &amp; ai-exclude llms.txt export for vaults.</span></a>
+        <a class="eco-card" href="https://ontechnologyco.github.io/ai-act-compliance-gate/"><strong>AI-Act Compliance Gate (CI)</strong><span>Offline AIBOM &amp; EU/KR AI Act Pull Request GitHub Action.</span></a>
+        <a class="eco-card" href="https://ontechnologyco.github.io/wp-x402-agent-paywall/"><strong>WP x402 Agent Paywall</strong><span>Monetize AI crawlers on WordPress via HTTP 402 Base USDC.</span></a>
+      </div>
+    </div>
+
+    <footer>
+      <span>&copy; 2026 OnTechnologyCo &middot; AgentLoop FinOps Calculator v1.0.0 (MIT)</span>
+      <span>100% Browser Local &middot; Zero Telemetry</span>
+    </footer>
+  </div>
+
+  <script src="./cost-engine.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      const ids = ['turns', 'systemTokens', 'mcpTools', 'tokensPerMcpTool', 'avgTurnNewInput', 'avgTurnOutput', 'avgReasoningTokens', 'sessionsPerMonth'];
+      const modelRows = document.getElementById('modelRows');
+      const mdOut = document.getElementById('mdOut');
+      const mcpStat = document.getElementById('mcpStat');
+
+      function getCfg() {
+        const cfg = {};
+        ids.forEach(function (id) { cfg[id] = Number(document.getElementById(id).value || 0); });
+        return cfg;
+      }
+
+      function render() {
+        const cfg = getCfg();
+        const results = AgentCostEngine.compareAllModels(cfg);
+        const mcpPerSession = cfg.mcpTools * cfg.tokensPerMcpTool * cfg.turns;
+        mcpStat.textContent = 'MCP Schema Overhead: ' + mcpPerSession.toLocaleString() + ' input tokens/session';
+
+        while (modelRows.firstChild) modelRows.removeChild(modelRows.firstChild);
+        results.forEach(function (r) {
+          const tr = document.createElement('tr');
+          [
+            r.modelName,
+            r.provider,
+            '$' + r.sessionCachedUsd.toFixed(4),
+            '$' + r.monthlyNaiveUsd.toLocaleString(undefined, { minimumFractionDigits: 2 }),
+            '$' + r.monthlyCachedUsd.toLocaleString(undefined, { minimumFractionDigits: 2 }),
+            r.cacheSavingsPct + '%',
+            '$' + r.monthlyBatchUsd.toLocaleString(undefined, { minimumFractionDigits: 2 })
+          ].forEach(function (val, idx) {
+            const td = document.createElement('td');
+            td.textContent = val;
+            if (idx === 5) td.className = 'save';
+            tr.appendChild(td);
+          });
+          modelRows.appendChild(tr);
+        });
+        mdOut.textContent = AgentCostEngine.generateFinOpsMarkdown(cfg, results);
+      }
+
+      document.getElementById('presetCodingBtn').addEventListener('click', function () {
+        document.getElementById('turns').value = 15;
+        document.getElementById('systemTokens').value = 3000;
+        document.getElementById('mcpTools').value = 25;
+        document.getElementById('avgReasoningTokens').value = 400;
+        render();
+      });
+      document.getElementById('presetSupportBtn').addEventListener('click', function () {
+        document.getElementById('turns').value = 6;
+        document.getElementById('systemTokens').value = 1200;
+        document.getElementById('mcpTools').value = 5;
+        document.getElementById('avgReasoningTokens').value = 0;
+        render();
+      });
+      document.getElementById('copyMdBtn').addEventListener('click', function () {
+        if (navigator.clipboard) navigator.clipboard.writeText(mdOut.textContent);
+      });
+      ids.forEach(function (id) { document.getElementById(id).addEventListener('input', render); });
+      render();
+    })();
+  </script>
+</body>
+</html>
